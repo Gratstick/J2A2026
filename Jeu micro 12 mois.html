@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cap 12 mois</title>
+<title>Jeu Micro 12 mois</title>
 <style>
 :root{--bg:#f4f1ea;--card:#fff;--ink:#1f2a33;--mut:#5d6b76;--acc:#0f6e63;--warn:#b4441d;--line:#e0dacd}
 *{box-sizing:border-box}
@@ -45,9 +45,9 @@ let S,P;
 /* ---------- étapes 0 et 1 ---------- */
 function render(h){app.innerHTML=h;scrollTo(0,0)}
 function intro(){
- render(`<h1>Cap 12 mois</h1><p>Lance ta micro-entreprise et tiens un an : finance ton démarrage, développe ton chiffre d’affaires, encaisse les coups durs, mets de côté pour l’Urssaf et verse-toi un revenu.</p>
+ render(`<h1>Jeu Micro 12 mois</h1><p>Lance ta micro-entreprise et tiens un an : finance ton démarrage, développe ton chiffre d’affaires, encaisse les coups durs, mets de côté pour l’Urssaf et verse-toi un revenu.</p>
  <div class="card"><h2>Choisis ton activité</h2>${Object.entries(METIERS).map(([k,m])=>`<button onclick="plan('${k}')"><b>${m.nom}</b><br><small>${m.type} · prélèvements ${pc(m.cot+m.cfp)} du chiffre d’affaires encaissé<br>${m.info}</small></button>`).join('')}</div>${lexique()}
- <p class="mut">Jeu pédagogique indépendant, sans lien avec la Banque de France. Une partie dure environ 20 à 30 minutes.</p>`);
+ <p class="mut">Les taux de cotisations comprennent la CFP (Cotisation pour la Formation Professionnelle).</p>`);
 }
 function lexique(){return `<details class="card"><summary>Lexique</summary>${[
  ['Chiffre d’affaires (CA)','Tout ce que tu vends. Ce n’est pas ton revenu.'],['Encaissement','L’argent réellement reçu. Les cotisations se calculent dessus.'],['Besoins et ressources','Ce qu’il faut payer pour démarrer, et l’argent qui le finance.'],['Charges fixes','Dépenses qui tombent chaque mois, avec ou sans ventes.'],['Trésorerie','L’argent disponible à un moment donné.'],['Cotisations sociales','Ta protection sociale, en pourcentage des encaissements.'],['CFP','Contribution à la formation professionnelle, petite somme ajoutée aux cotisations.'],['Résultat','Encaissements moins toutes les dépenses et cotisations.'],['Prêt d’honneur','Prêt à la personne, sans intérêts, qui renforce tes fonds de départ.'],['Franchise de TVA','Sous un seuil de CA, tu ne factures pas la TVA.']
@@ -87,7 +87,7 @@ function drawPlan(){
  ${curseur('apport','Apport personnel',6000,'Tes économies. Maximum 6 000 € dans le jeu.')}
  ${curseur('honneur','Prêt d’honneur',4000,'Sans intérêts, remboursé sur 36 mois.')}
  ${curseur('banque','Prêt bancaire',12000,'5 % sur 48 mois. Règle du jeu : au plus 2 fois ton apport + prêt d’honneur.')}
- ${curseur('micro','Microcrédit',5000,'8,5 % sur 36 mois.')}
+ ${curseur('micro','Microcrédit',9000,'8,5 % sur 36 mois.')}
  ${curseur('proches','Aide des proches',3000,'Sans intérêts, remboursée sur 24 mois.')}</div>
  <div class="card" id="bil"></div>`;
  bilan();
