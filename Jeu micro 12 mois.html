@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cap 12 mois</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1f2a33;--mut:#5d6b76;--acc:#0f6e63;--warn:#b4441d;--line:#e0dacd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.8rem;margin:8px 0}h2{font-size:1.15rem;margin:0 0 8px}h3{font-size:1rem;margin:14px 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+button{font:inherit;cursor:pointer;border-radius:10px;border:2px solid var(--line);background:#fff;color:var(--ink);padding:11px 14px;text-align:left;width:100%;margin-top:8px}
+button:hover{border-color:var(--acc)}button.sel{border-color:var(--acc);background:#e3f1ee}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;text-align:center;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+small,.mut{color:var(--mut)}.neg{color:var(--warn)}.pos{color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-size:1.15rem}
+input[type=range]{width:100%;accent-color:var(--acc)}
+table{width:100%;border-collapse:collapse}td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}td:last-child{text-align:right;white-space:nowrap;padding-left:10px}
+.tip{border-left:4px solid var(--acc);padding-left:10px}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.score{font-size:3rem;font-weight:800;line-height:1.1}
+summary{cursor:pointer;font-weight:600}
+svg{width:100%;height:auto}svg text{font:11px system-ui;fill:var(--mut)}
+</style>
+</head>
+<body><main id="app"></main>
+<script>
+const eur=n=>(n<0?'− ':'')+Math.abs(Math.round(n)).toLocaleString('fr-FR')+' €';
+const pc=n=>(n*100).toFixed(1).replace('.',',')+' %';
+const METIERS={
+ vente:{nom:'Boutique de bougies artisanales',type:'Vente de marchandises',cot:.123,cfp:.001,abat:.71,tva:85000,plafond:203100,base:3900,mat:.42,objectif:.34,delai:0,mater:[2000,3800],stock:1800,saison:[.8,.85,.9,1,1.05,1,.8,.7,1,1.05,1.2,1.45],info:'Stock à financer, ventes très saisonnières, paiement comptant.'},
+ artisan:{nom:'Réparation de vélos',type:'Prestation artisanale (BIC)',cot:.212,cfp:.003,abat:.5,tva:37500,plafond:83600,base:2650,mat:.12,objectif:.55,delai:.25,mater:[2500,4500],stock:600,saison:[.6,.7,1,1.15,1.25,1.2,1,.8,1.1,1,.8,.75],info:'Pièces détachées, forte activité au printemps, un quart des factures payées le mois suivant.'},
+ liberal:{nom:'Graphiste indépendant·e',type:'Activité libérale (BNC)',cot:.256,cfp:.002,abat:.34,tva:37500,plafond:83600,base:2600,mat:.03,objectif:.6,delai:.6,mater:[1600,3200],stock:0,saison:[.8,.9,1.05,1.1,1.1,1,.7,.55,1.1,1.15,1.1,1],info:'Peu de matériel, mais 60 % des factures sont payées le mois suivant.'}
+};
+const MOIS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const BESOIN=1300;
+const LOCAUX=[{t:'À domicile',v:0,x:.92},{t:'Espace partagé',v:200,x:1},{t:'Local en centre-ville',v:550,x:1.15}];
+let S,P;
+
+/* ---------- étapes 0 et 1 ---------- */
+function render(h){app.innerHTML=h;scrollTo(0,0)}
+function intro(){
+ render(`<h1>Cap 12 mois</h1><p>Lance ta micro-entreprise et tiens un an : finance ton démarrage, développe ton chiffre d’affaires, encaisse les coups durs, mets de côté pour l’Urssaf et verse-toi un revenu.</p>
+ <div class="card"><h2>Choisis ton activité</h2>${Object.entries(METIERS).map(([k,m])=>`<button onclick="plan('${k}')"><b>${m.nom}</b><br><small>${m.type} · prélèvements ${pc(m.cot+m.cfp)} du chiffre d’affaires encaissé<br>${m.info}</small></button>`).join('')}</div>${lexique()}
+ <p class="mut">Jeu pédagogique indépendant, sans lien avec la Banque de France. Une partie dure environ 20 à 30 minutes.</p>`);
+}
+function lexique(){return `<details class="card"><summary>Lexique</summary>${[
+ ['Chiffre d’affaires (CA)','Tout ce que tu vends. Ce n’est pas ton revenu.'],['Encaissement','L’argent réellement reçu. Les cotisations se calculent dessus.'],['Besoins et ressources','Ce qu’il faut payer pour démarrer, et l’argent qui le finance.'],['Charges fixes','Dépenses qui tombent chaque mois, avec ou sans ventes.'],['Trésorerie','L’argent disponible à un moment donné.'],['Cotisations sociales','Ta protection sociale, en pourcentage des encaissements.'],['CFP','Contribution à la formation professionnelle, petite somme ajoutée aux cotisations.'],['Résultat','Encaissements moins toutes les dépenses et cotisations.'],['Prêt d’honneur','Prêt à la personne, sans intérêts, qui renforce tes fonds de départ.'],['Franchise de TVA','Sous un seuil de CA, tu ne factures pas la TVA.']
+].map(l=>`<p><b>${l[0]}</b> : ${l[1]}</p>`).join('')}</details>`}
+
+/* ---------- étape 2 : plan de financement ---------- */
+function plan(k){
+ P={k,mater:0,veh:0,treso:2500,apport:3000,honneur:0,banque:0,micro:0,proches:0,local:1,assur:1,logi:1};
+ drawPlan();
+}
+const mensualite=(c,taux,n)=>c?c*(taux/12)/(1-Math.pow(1+taux/12,-n)):0;
+function calc(){
+ const m=METIERS[P.k];
+ const besoins=[['Matériel',m.mater[P.mater]],['Stock et fournitures de départ',m.stock],['Véhicule',P.veh?3200:0],['Communication et frais de lancement',400],['Trésorerie de départ',P.treso]];
+ const ressources=[['Apport personnel',P.apport],['Prêt d’honneur',P.honneur],['Prêt bancaire',P.banque],['Microcrédit',P.micro],['Aide des proches',P.proches]];
+ const tb=besoins.reduce((a,x)=>a+x[1],0),tr=ressources.reduce((a,x)=>a+x[1],0);
+ const prets=[{nom:'Prêt d’honneur',c:P.honneur,taux:.0001,n:36},{nom:'Prêt bancaire',c:P.banque,taux:.05,n:48},{nom:'Microcrédit',c:P.micro,taux:.085,n:36},{nom:'Proches',c:P.proches,taux:.0001,n:24}].filter(p=>p.c).map(p=>({...p,m:mensualite(p.c,p.taux,p.n)}));
+ const rembours=prets.reduce((a,p)=>a+p.m,0);
+ const fixes=[['Local',LOCAUX[P.local].v],['Assurance responsabilité civile',P.assur?30:0],['Téléphone et internet',40],['Compte bancaire',10],['Logiciel de facturation et de suivi',P.logi?20:0],['Frais de véhicule',P.veh?90:0]];
+ const tf=fixes.reduce((a,x)=>a+x[1],0);
+ const refus=P.banque>2*(P.apport+P.honneur);
+ return {m,besoins,ressources,tb,tr,prets,rembours,fixes,tf,refus};
+}
+const opt=(cle,v,t,d)=>`<button class="${P[cle]===v?'sel':''}" onclick="P.${cle}=${v};majPlan()"><b>${t}</b>${d?`<br><small>${d}</small>`:''}</button>`;
+const curseur=(cle,t,max,d)=>`<p><label>${t} : <b id="l_${cle}">${eur(P[cle])}</b><input type="range" min="0" max="${max}" step="250" value="${P[cle]}" oninput="P.${cle}=+this.value;l_${cle}.textContent=eur(P.${cle});bilan()"></label><small>${d}</small></p>`;
+function majPlan(){const y=scrollY;drawPlan();scrollTo(0,y)}
+function drawPlan(){
+ const m=METIERS[P.k];
+ app.innerHTML=`<h1>Ton plan de départ</h1><p class="mut">${m.nom}. Il faut que tes ressources couvrent tes besoins.</p>
+ <div class="card"><h2>1. Tes besoins</h2><h3>Matériel</h3>${opt('mater',0,'Essentiel et d’occasion : '+eur(m.mater[0]),'Moins cher, risque de panne')}${opt('mater',1,'Neuf et complet : '+eur(m.mater[1]),'Fiable, ventes + 8 %')}
+ <h3>Véhicule</h3>${opt('veh',0,'Pas de véhicule')}${opt('veh',1,'Véhicule d’occasion : 3 200 €','Ventes + 10 %, 90 € de frais par mois')}
+ <h3>Trésorerie de départ</h3>${opt('treso',1000,'1 000 €','Très juste')}${opt('treso',2500,'2 500 €')}${opt('treso',4500,'4 500 €','Confortable, mais à financer')}</div>
+ <div class="card"><h2>2. Tes charges fixes de départ</h2><h3>Lieu de travail</h3>${LOCAUX.map((l,i)=>opt('local',i,l.t+' : '+eur(l.v)+' / mois',['Ventes un peu plus faibles','','Ventes + 15 %'][i])).join('')}
+ <h3>Assurance responsabilité civile</h3>${opt('assur',1,'Oui : 30 € / mois','Obligatoire pour certains métiers')}${opt('assur',0,'Non : 0 €')}
+ <h3>Logiciel de facturation et de suivi</h3>${opt('logi',1,'Oui : 20 € / mois','Tu vois mieux les factures impayées')}${opt('logi',0,'Non : un tableur gratuit')}</div>
+ <div class="card"><h2>3. Tes ressources</h2>
+ ${curseur('apport','Apport personnel',6000,'Tes économies. Maximum 6 000 € dans le jeu.')}
+ ${curseur('honneur','Prêt d’honneur',4000,'Sans intérêts, remboursé sur 36 mois.')}
+ ${curseur('banque','Prêt bancaire',12000,'5 % sur 48 mois. Règle du jeu : au plus 2 fois ton apport + prêt d’honneur.')}
+ ${curseur('micro','Microcrédit',5000,'8,5 % sur 36 mois.')}
+ ${curseur('proches','Aide des proches',3000,'Sans intérêts, remboursée sur 24 mois.')}</div>
+ <div class="card" id="bil"></div>`;
+ bilan();
+}
+function bilan(){
+ const c=calc(),e=c.tr-c.tb;
+ bil.innerHTML=`<h2>Équilibre</h2><table>${c.besoins.filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td>${eur(x[1])}</td></tr>`).join('')}<tr><td><b>Total des besoins</b></td><td><b>${eur(c.tb)}</b></td></tr><tr><td><b>Total des ressources</b></td><td><b>${eur(c.tr)}</b></td></tr><tr><td>Charges fixes mensuelles</td><td>${eur(c.tf)}</td></tr><tr><td>Remboursements mensuels</td><td>${eur(c.rembours)}</td></tr></table>
+ <p class="${e<0||c.refus?'neg':'pos'}">${c.refus?'La banque refuse : réduis le prêt ou augmente tes fonds de départ.':e<0?'Il manque '+eur(-e)+'.':'Plan équilibré'+(e?' : '+eur(e)+' s’ajoutent à ta trésorerie.':'.')}</p>
+ <button class="go" ${e<0||c.refus?'disabled':''} onclick="demarrer()">Créer mon entreprise</button>`;
+}
+
+/* ---------- étape 3 : l'année ---------- */
+function demarrer(){
+ const c=calc(),m=c.m;
+ S={m,c,i:0,pro:P.treso+c.tr-c.tb,res:0,moral:80,fixe:c.tf,assur:!!P.assur,logi:!!P.logi,occasion:!P.mater,matPlus:0,boosts:[],attendus:[],plus:[],journal:[],courbe:[],caTrim:0,sal:BESOIN,taux:0,
+  tot:{ca:0,achats:0,fixes:0,divers:0,interets:0,cot:0,couvert:0,perso:0,capital:0},decouvert:0,audace:0};
+ S.base=(P.mater?1.08:1)*(P.veh?1.1:1)*LOCAUX[P.local].x;
+ S.courbe.push(S.pro);
+ month();
+}
+/* outils des décisions : chaque effet est rattaché à la décision pour mesurer son poids */
+const boost=(x,n)=>S.boosts.push({x,n,d:S.d});
+const pay=(v,l)=>{S.pro-=v;S.tot.divers+=v;S.sorties.push([l,v]);if(S.d)S.d.imp-=v};
+const recette=(mois,v)=>{S.attendus.push({m:mois,v});if(S.d)S.d.imp+=v*(1-S.m.cot-S.m.cfp)};
+const fixer=(v)=>{S.fixe+=v;if(S.d)S.d.imp-=v*(12-S.i)};
+const plusTard=(dans,f)=>S.plus.push({m:S.i+dans,f,d:S.d});
+
+const EVENTS=[
+()=>({g:'Occasion',t:'Se faire connaître',q:'Tu ouvres, et peu de gens te connaissent.',c:[
+ {a:2,t:'Campagne sur les réseaux',d:'600 € ; environ + 20 % de ventes pendant 5 mois',f:()=>{pay(600,'Publicité');boost(1.2,5);return 'Investir pour se faire connaître peut rapporter, si la trésorerie le supporte.'}},
+ {a:1,t:'Flyers et voisinage',d:'90 € ; environ + 7 % pendant 5 mois',f:()=>{pay(90,'Flyers');boost(1.07,5);return 'Petit budget, effet modeste, risque faible.'}},
+ {a:0,t:'Attendre le bouche-à-oreille',d:'0 €',f:()=>'Tu ne dépenses rien, mais la clientèle met plus de temps à venir.'}]}),
+()=>({g:'Aléa',t:'Le matériel fait des siennes',q:S.occasion?'Ton matériel d’occasion montre des signes de fatigue.':'Une révision de ton matériel neuf est conseillée.',c:[
+ {a:0,t:S.occasion?'Le réparer correctement':'Faire la révision',d:eur(S.occasion?450:120),f:()=>{pay(S.occasion?450:120,'Entretien du matériel');return 'Entretenir coûte moins cher qu’une panne.'}},
+ {a:2,t:'Reporter',d:'0 € aujourd’hui',f:()=>{if(S.occasion){plusTard(4,()=>{pay(900,'Panne du matériel');boost(.8,1);return 'Le matériel que tu n’as pas réparé a lâché.'})}else plusTard(6,()=>'La révision reportée n’a finalement rien coûté : tu as eu de la chance.');return 'La dépense est évitée pour le moment.'}}]}),
+()=>({g:'Occasion',t:'Un gros client',q:'Une entreprise commande pour 2 600 €, payables dans 2 mois. Il faut avancer '+eur(2600*Math.max(S.m.mat,.1))+' de fournitures.',c:[
+ {a:2,t:'J’accepte tel quel',d:'Tu avances les frais, paiement dans 2 mois',f:()=>{pay(2600*Math.max(S.m.mat,.1),'Fournitures de la commande');recette(S.i+2,2600);return 'Vendu ne veut pas dire encaissé.'}},
+ {a:1,t:'Je demande un acompte de 40 %',d:'1 040 € maintenant, le reste dans 2 mois',f:()=>{pay(2600*Math.max(S.m.mat,.1),'Fournitures de la commande');recette(S.i,1040);recette(S.i+2,1560);return 'L’acompte protège ta trésorerie.'}},
+ {a:0,t:'Je refuse',d:'Ni dépense ni recette',f:()=>'Aucun risque, mais une recette en moins.'}]}),
+()=>({g:'Aléa',t:'Accident chez un client',q:'Une maladresse abîme le bien d’un client : 1 600 € de dégâts.'+(S.assur?' Tu es assuré·e (franchise de 150 €).':' Tu n’as pas d’assurance.'),c:S.assur?[
+ {a:0,t:'Déclarer à l’assurance',d:'150 € de franchise',f:()=>{pay(150,'Franchise d’assurance');return 'Ton assurance t’évite 1 450 € de dépense.'}}]:[
+ {a:0,t:'Payer en une fois',d:'1 600 €',f:()=>{pay(1600,'Dégâts chez un client');return 'Sans assurance, un seul incident pèse sur toute l’année.'}},
+ {a:1,t:'Négocier 4 versements',d:'400 € par mois pendant 4 mois',f:()=>{pay(400,'Dégâts (1/4)');for(let n=1;n<4;n++)plusTard(n,()=>{pay(400,'Dégâts chez un client');return 'Nouvelle échéance pour l’accident.'});return 'La dépense est la même, mais étalée.'}}]}),
+()=>({g:'Occasion',t:'Le salon local',q:'Un salon peut t’apporter de nouveaux clients.',c:[
+ {a:2,t:'Grand stand',d:'550 € ; fort effet possible, non garanti',f:()=>{pay(550,'Salon');const ok=Math.random()<.65;boost(ok?1.22:1.04,4);return ok?'Beaucoup de contacts : le stand est rentable.':'Peu de visiteurs cette année.'}},
+ {a:1,t:'Stand partagé',d:'180 € ; effet modéré',f:()=>{pay(180,'Salon');boost(1.08,4);return 'Coût partagé, visibilité correcte.'}},
+ {a:0,t:'Ne pas y aller',d:'0 €',f:()=>'Budget préservé.'}]}),
+()=>({g:'Occasion',t:'Vendre en ligne',q:'Tu peux élargir ta clientèle par internet.',c:[
+ {a:2,t:'Créer mon site',d:'700 € puis 25 € par mois ; + 16 % à partir du mois prochain',f:()=>{pay(700,'Site internet');fixer(25);plusTard(1,()=>{boost(1.16,12);return 'Ton site commence à apporter des commandes.'});return 'Un investissement qui met du temps à produire ses effets.'}},
+ {a:1,t:'Passer par une plateforme',d:'Aucun frais fixe, commission : marge réduite',f:()=>{boost(1.12,6);S.matPlus+=.05;return 'Plus de ventes, mais chacune rapporte moins.'}},
+ {a:0,t:'Rester en direct',d:'0 €',f:()=>'Tu restes concentré·e sur ta clientèle locale.'}]}),
+()=>({g:'Décision',t:'L’été',q:'Prends-tu des congés ?',c:[
+ {a:0,t:'Deux semaines de congés',d:'Ventes du mois divisées par deux, moral en hausse',f:()=>{boost(.5,1);S.moral+=20;return 'Aucun congé payé en indépendant : cela se prépare.'}},
+ {a:2,t:'Je travaille tout l’été',d:'Moral en baisse',f:()=>{S.moral-=12;return 'Le chiffre tient, la fatigue monte.'}}]}),
+()=>({g:'Aléa',t:'Les prix des fournisseurs montent',q:'Tes coûts augmentent. Que fais-tu ?',c:[
+ {a:1,t:'J’augmente mes tarifs de 8 %',d:'Des clients peuvent partir',f:()=>{const ok=Math.random()<.7;boost(ok?1.08:.95,5);return ok?'La hausse est acceptée.':'Une partie des clients va voir ailleurs.'}},
+ {a:0,t:'J’absorbe la hausse',d:'Marge en baisse',f:()=>{S.matPlus+=.04;fixer(30);return 'Tes prix ne bougent pas, ta marge recule.'}},
+ {a:2,t:'Je change de fournisseur',d:'Moins cher, qualité incertaine',f:()=>{const ok=Math.random()<.6;if(ok)S.matPlus-=.02;else{boost(.9,2);pay(200,'Retours et reprises')}return ok?'Le nouveau fournisseur convient.':'Qualité décevante : retours clients.'}}]}),
+()=>({g:'Aléa',t:'Un impayé',q:'Une facture de 800 € reste impayée.'+(S.logi?' Ton logiciel t’a alerté·e tôt.':''),c:[
+ {a:0,t:'Relance puis mise en demeure',d:'15 € de recommandé',f:()=>{pay(15,'Recommandé');if(Math.random()<(S.logi?.85:.6)){recette(S.i+1,800);return 'Le client s’engage à payer le mois prochain.'}if(S.d)S.d.imp-=800;return 'Le client reste introuvable : 800 € perdus.'}},
+ {a:2,t:'Laisser tomber',d:'Perte de 800 €',f:()=>{if(S.d)S.d.imp-=800;return '800 € de travail jamais encaissés.'}}]}),
+()=>({g:'Aléa',t:'Tu tombes malade',q:'Une grosse grippe en pleine période d’activité.',c:[
+ {a:0,t:'Je m’arrête 10 jours',d:'Ventes en baisse d’un tiers ce mois-ci',f:()=>{boost(.67,1);return 'Sans activité, pas de chiffre d’affaires : une réserve de précaution sert à cela.'}},
+ {a:2,t:'Je continue malgré tout',d:'Moral en forte baisse, erreurs possibles',f:()=>{S.moral-=18;if(Math.random()<.5)pay(250,'Travail à refaire');return 'Tenir à tout prix a un coût.'}}]}),
+()=>({g:'Occasion',t:'Une formation',q:'Une formation en gestion et vente est proposée.',c:[
+ {a:1,t:'Formation complète',d:'350 € ; + 12 % pendant 2 mois',f:()=>{pay(350,'Formation');boost(1.12,2);return 'Tu vends mieux et tu pilotes mieux.'}},
+ {a:0,t:'Atelier gratuit',d:'0 € ; + 3 %',f:()=>{boost(1.03,2);return 'Un premier pas utile.'}},
+ {a:0,t:'Pas le temps',d:'0 €',f:()=>'Tu gardes tes habitudes.'}]}),
+()=>({g:'Occasion',t:'Les fêtes',q:'La demande peut s’envoler.',c:[
+ {a:2,t:'Gros approvisionnement',d:'900 € ; ventes + 35 % si la demande suit',f:()=>{pay(900,'Approvisionnement des fêtes');const ok=Math.random()<.7;boost(ok?1.35:1.04,1);return ok?'Pari réussi.':'La demande a déçu.'}},
+ {a:1,t:'Petit approvisionnement',d:'300 € ; + 12 %',f:()=>{pay(300,'Approvisionnement des fêtes');boost(1.12,1);return 'Pari mesuré.'}},
+ {a:0,t:'Aucun',d:'0 €',f:()=>'Tu finis l’année sans pari.'}]})
+];
+const SURPRISES=[
+ ['Ton téléphone tombe en panne',()=>pay(220,'Nouveau téléphone')],['Frais bancaires imprévus',()=>pay(45,'Frais bancaires')],['Amende de stationnement en livraison',()=>pay(35,'Amende')],['Un article de presse locale parle de toi',()=>boost(1.12,2)],['Un client satisfait te recommande',()=>boost(1.08,2)],['Des travaux dans la rue gênent l’accès',()=>boost(.85,1)]];
+
+const stat=(l,v,n)=>`<div class="stat"><small>${l}</small><b class="${n?'neg':''}">${v}</b></div>`;
+const board=()=>`<div class="stats">${stat('Trésorerie',eur(S.pro),S.pro<0)}${stat('Réserve cotisations',eur(S.res))}${stat('CA encaissé cumulé',eur(S.tot.ca))}${stat('Charges + prêts / mois',eur(S.fixe+S.c.rembours))}${stat('Moral',Math.max(0,Math.round(S.moral))+' / 100',S.moral<40)}</div>`;
+function month(){
+ S.pick=null;S.sorties=[];S.nouv=[];S.d=null;
+ S.plus.filter(p=>p.m<=S.i).forEach(p=>{S.d=p.d;S.nouv.push(p.f())});S.plus=S.plus.filter(p=>p.m>S.i);S.d=null;
+ const e=S.ev=EVENTS[S.i]();
+ render(`<h1>${MOIS[S.i]} <small>(${S.i+1}/12)</small></h1>${board()}${S.nouv.length?`<div class="card">${S.nouv.map(n=>`<p class="tip">Conséquence d’une décision passée : ${n}</p>`).join('')}</div>`:''}
+ <div class="card"><small>${e.g}</small><h2>${e.t}</h2><p>${e.q}</p>${e.c.map((c,j)=>`<button class="ch" onclick="pick(${j})"><b>${c.t}</b><br><small>${c.d}</small></button>`).join('')}</div>
+ <div class="card"><h2>Ton budget du mois</h2>
+ <p><label>Je me verse <b id="sv">${eur(S.sal)}</b><input type="range" min="0" max="3000" step="50" value="${S.sal}" oninput="S.sal=+this.value;sv.textContent=eur(S.sal)"></label><small>Ton foyer a besoin d’environ ${eur(BESOIN)}.</small></p>
+ <p><label>Je mets en réserve <b id="tv">${S.taux} %</b> de mes encaissements<input type="range" min="0" max="35" value="${S.taux}" oninput="S.taux=+this.value;tv.textContent=S.taux+' %'"></label><small>Pour payer les cotisations du trimestre.</small></p></div>
+ <button class="go" id="ok" disabled onclick="play()">Valider le mois</button>`);
+}
+function pick(j){S.pick=j;document.querySelectorAll('.ch').forEach((b,n)=>b.classList.toggle('sel',n===j));ok.disabled=false}
+
+function play(){
+ const m=S.m,ch=S.ev.c[S.pick];
+ S.d={mois:S.i,t:S.ev.t,choix:ch.t,imp:0};S.journal.push(S.d);S.audace+=ch.a;
+ const msg=ch.f();S.d=null;
+ let surprise='';
+ if(Math.random()<.35){const s=SURPRISES[Math.random()*SURPRISES.length|0];s[1]();surprise=s[0]}
+ let mult=S.base;S.boosts.forEach(b=>mult*=b.x);
+ const ventes=m.base*m.saison[S.i]*mult*(.92+Math.random()*.16);
+ const taux_mat=Math.max(0,m.mat+S.matPlus);
+ S.boosts.forEach(b=>{if(b.d)b.d.imp+=ventes*(1-1/b.x)*(1-taux_mat-m.cot-m.cfp);b.n--});S.boosts=S.boosts.filter(b=>b.n>0);
+ const tard=ventes*m.delai;let enc=ventes-tard;
+ S.attendus.filter(a=>a.m<=S.i).forEach(a=>enc+=a.v);S.attendus=S.attendus.filter(a=>a.m>S.i);
+ if(tard)S.attendus.push({m:S.i+1,v:tard});
+ const mat=ventes*taux_mat,reserve=enc*S.taux/100;
+ let interets=0,capital=0;S.c.prets.forEach(p=>{p.reste=p.reste??p.c;const it=p.reste*p.taux/12,k=Math.min(p.reste,p.m-it);p.reste-=k;interets+=it;capital+=k});
+ S.pro+=enc-mat-S.fixe-interets-capital-S.sal-reserve;S.res+=reserve;
+ S.caTrim+=enc;const t=S.tot;t.ca+=enc;t.achats+=mat;t.fixes+=S.fixe;t.interets+=interets;t.capital+=capital;t.perso+=S.sal;
+ const lines=[['Ventes réalisées',eur(ventes)],['<b>Argent encaissé</b>','+ '+eur(enc)],['Achats et fournitures','− '+eur(mat)],['Charges fixes','− '+eur(S.fixe)],['Remboursement des prêts','− '+eur(interets+capital)],...S.sorties.map(x=>[x[0],'− '+eur(x[1])]),['Ta rémunération','− '+eur(S.sal)],['Mis en réserve','− '+eur(reserve)]];
+ let tip='';
+ if((S.i+1)%3===0){
+  const cot=S.caTrim*(m.cot+m.cfp),pris=Math.min(S.res,cot);S.res-=pris;S.pro-=cot-pris;t.cot+=cot;t.couvert+=pris;
+  lines.push(['<b>Cotisations et CFP du trimestre</b> sur '+eur(S.caTrim)+' encaissés','− '+eur(cot)]);
+  tip=cot>pris+1?`Ta réserve couvrait ${eur(pris)} sur ${eur(cot)}. Repère : mettre de côté environ ${Math.ceil((m.cot+m.cfp)*100)} % de chaque encaissement.`:'Ta réserve a couvert les cotisations : le bon réflexe.';
+  S.caTrim=0;
+ }
+ if(S.pro<0){const a=20+(-S.pro)*.015;S.pro-=a;t.interets+=a;S.decouvert++;lines.push(['Frais de découvert','− '+eur(a)])}
+ S.moral+=S.sal>=BESOIN?3:-(BESOIN-S.sal)/100*1.5;
+ if(S.pro<-500)S.moral-=8;
+ S.moral=Math.min(100,S.moral);
+ S.courbe.push(S.pro+S.res);
+ const perdu=S.pro+S.res<-3000?'Le découvert est devenu intenable.':S.moral<=0?'Sans revenu suffisant, tu jettes l’éponge.':'';
+ S.i++;
+ const fin=perdu||S.i===12;
+ render(`<h1>Bilan de ${MOIS[S.i-1].toLowerCase()}</h1><div class="card"><p class="tip">${msg}</p>${surprise?`<p class="tip">Imprévu : ${surprise}.</p>`:''}<table>${lines.map(l=>`<tr><td>${l[0]}</td><td>${l[1]}</td></tr>`).join('')}</table>${tip?`<p class="tip">${tip}</p>`:''}</div>${board()}${perdu?`<p class="neg">${perdu}</p>`:''}
+ <button class="go" onclick="${fin?`fin(${perdu?1:0})`:'month()'}">${fin?'Voir mon tableau de bord':'Mois suivant'}</button>`);
+}
+
+/* ---------- étape 4 : tableau de bord ---------- */
+function graphique(v){
+ const max=Math.max(...v,1000),min=Math.min(...v,0),x=i=>50+i*(590/12),y=n=>15+(max-n)/(max-min)*170;
+ return `<svg viewBox="0 0 660 215" role="img" aria-label="Évolution de la trésorerie">
+ <line x1="50" x2="640" y1="${y(0)}" y2="${y(0)}" stroke="#b4441d" stroke-dasharray="4 4"/>
+ ${[max,0,min].filter((n,i,a)=>a.indexOf(n)===i).map(n=>`<text x="46" y="${y(n)+4}" text-anchor="end">${Math.round(n/100)/10} k€</text>`).join('')}
+ <polyline fill="none" stroke="#0f6e63" stroke-width="3" points="${v.map((n,i)=>x(i)+','+y(n)).join(' ')}"/>
+ ${v.map((n,i)=>`<circle cx="${x(i)}" cy="${y(n)}" r="4" fill="#0f6e63"><title>${i?MOIS[i-1]:'Départ'} : ${eur(n)}</title></circle><text x="${x(i)}" y="208" text-anchor="middle">${i?MOIS[i-1].slice(0,3):'Dép.'}</text>`).join('')}</svg>`;
+}
+const born=x=>Math.max(0,Math.min(1,x));
+function fin(perdu){
+ const t=S.tot,m=S.m,n=S.i,treso=S.pro+S.res;
+ const du=S.caTrim*(m.cot+m.cfp);
+ const net=t.ca-t.achats-t.fixes-t.divers-t.interets-t.cot-du;
+ const reste=S.c.prets.reduce((a,p)=>a+(p.reste??p.c),0),moy=t.perso/n,charges=S.fixe+S.c.rembours,coussin=treso/charges,marge=t.ca?net/t.ca:0;
+ const crit=[
+  {n:'Rentabilité',p:30,r:born((marge-.05)/(m.objectif-.05)),v:'résultat : '+Math.round(marge*100)+' € sur 100 € encaissés',fort:'Ton activité dégage une bonne marge.',faible:'La marge est mince.',conseil:'Compare chaque dépense à ce qu’elle rapporte et revois tes tarifs.'},
+  {n:'Trésorerie',p:25,r:born(born(coussin/8)-S.decouvert*.1),v:coussin>0?coussin.toFixed(1).replace('.',',')+' mois de charges d’avance':'aucune avance',fort:'Tu gardes une avance pour les coups durs.',faible:'La trésorerie manque de marge de sécurité.',conseil:'Vise plusieurs mois de charges d’avance et demande des acomptes.'},
+  {n:'Anticipation des cotisations',p:20,r:born(t.cot?t.couvert/t.cot:0),v:Math.round(t.cot?t.couvert/t.cot*100:0)+' % couverts par la réserve',fort:'Tu anticipes tes cotisations.',faible:'Les cotisations t’ont pris de court.',conseil:`Mets de côté ${Math.ceil((m.cot+m.cfp)*100)} % de chaque encaissement, dès réception.`},
+  {n:'Maîtrise de l’endettement',p:15,r:born(1-(reste/Math.max(t.ca,1)-.05)/.4-S.decouvert*.05),v:eur(reste)+' restant à rembourser',fort:'Ton endettement reste raisonnable.',faible:'La dette pèse sur l’activité.',conseil:'N’emprunte que pour ce qui rapporte et compare le coût des financements.'},
+  {n:'Revenu et équilibre personnel',p:10,r:born((born((moy-900)/800)+born((S.moral-30)/65))/2),v:eur(moy)+' par mois en moyenne, moral '+Math.max(0,Math.round(S.moral)),fort:'Tu te rémunères et tu tiens la distance.',faible:'Ton revenu ou ton moral en souffre.',conseil:'Prévois ta rémunération dans le budget et de vrais temps de repos.'}];
+ let score=Math.round(crit.reduce((a,c)=>a+c.p*c.r,0));if(perdu)score=Math.min(score,35);
+ const profil=perdu||score<45?['Entrepreneur à consolider','Les bases du budget sont encore fragiles. Cette partie montre où agir.']:score>=75&&S.audace>=8?['Le Stratège','Tu oses investir et tu gardes la maîtrise de tes comptes.']:S.audace>=14?['Le Fonceur','Tu saisis les occasions, quitte à prendre des risques.']:S.audace<=7?['Le Prudent','Tu protèges ta trésorerie, parfois au prix de la croissance.']:['L’Équilibriste','Tu arbitres entre développement et sécurité.'];
+ const tri=[...crit].sort((a,b)=>b.r-a.r),forts=tri.slice(0,2).filter(c=>c.r>=.6),faibles=tri.slice(-2).reverse();
+ const poids=[...S.journal].sort((a,b)=>Math.abs(b.imp)-Math.abs(a.imp)).slice(0,3).filter(d=>Math.abs(d.imp)>1);
+ const ligne=(a,b,g)=>`<tr><td>${g?'<b>'+a+'</b>':a}</td><td>${g?'<b>'+b+'</b>':b}</td></tr>`;
+ render(`<h1>Tableau de bord</h1>${perdu?'<p class="neg">L’activité s’est arrêtée au bout de '+n+' mois.</p>':''}
+ <div class="card"><small>Indice de performance</small><div class="score">${score} / 100</div>${crit.map(c=>`<p>${c.n} : ${Math.round(c.p*c.r)} / ${c.p}<br><small>${c.v}</small></p><div class="bar"><i style="width:${c.r*100}%"></i></div>`).join('')}</div>
+ <div class="card"><small>Ton profil</small><h2>${profil[0]}</h2><p>${profil[1]}</p><h3>Points forts</h3>${forts.map(c=>`<p class="tip">${c.fort}</p>`).join('')||'<p>Aucun critère solide pour l’instant.</p>'}<h3>Points à améliorer</h3>${faibles.map(c=>`<p class="tip">${c.r>=.6?c.n+' : encore quelques points à gagner.':c.faible}</p>`).join('')}<h3>Trois conseils</h3><ol>${tri.slice(-3).reverse().map(c=>`<li>${c.conseil}</li>`).join('')}</ol></div>
+ <div class="card"><h2>Résultat de l’entreprise</h2><table>${ligne('Chiffre d’affaires encaissé',eur(t.ca),1)}${ligne('Achats et fournitures',eur(-t.achats))}${ligne('Charges fixes',eur(-t.fixes))}${ligne('Décisions et imprévus',eur(-t.divers))}${ligne('Intérêts et frais de découvert',eur(-t.interets))}${ligne('Cotisations et CFP payées',eur(-t.cot))}${du>1?ligne('Cotisations restant dues',eur(-du)):''}${ligne('Résultat net, hors investissement de départ',eur(net),1)}${ligne('Revenu que tu t’es versé',eur(t.perso))}${ligne('Capital remboursé',eur(t.capital))}${ligne('Trésorerie finale, réserve comprise',eur(treso),1)}${ligne('Reste à rembourser',eur(reste))}</table></div>
+ <div class="card"><h2>La trésorerie sur l’année</h2>${graphique(S.courbe)}</div>
+ <div class="card"><h2>Les décisions qui ont le plus pesé</h2>${poids.map(d=>`<p class="tip"><b>${MOIS[d.mois]} · ${d.t}</b><br>${d.choix} <span class="${d.imp<0?'neg':'pos'}">(${d.imp>0?'+ ':''}${eur(d.imp)})</span></p>`).join('')}<small>Estimation simplifiée : dépenses et recettes liées à la décision, et marge sur les ventes en plus ou en moins.</small></div>
+ <div class="card"><h2>Repères officiels</h2><table>${ligne('Ton CA / seuil de franchise de TVA',eur(t.ca)+' / '+eur(m.tva))}${ligne('Plafond annuel de la micro-entreprise',eur(m.plafond))}${ligne('Base imposable après abattement de '+Math.round(m.abat*100)+' %',eur(t.ca*(1-m.abat)))}</table>${t.ca>m.tva?'<p class="tip">Ton chiffre d’affaires dépasse le seuil de franchise : dans la réalité, il faudrait facturer la TVA (dès l’année suivante, ou immédiatement au-delà du seuil majoré). Le jeu ne la simule pas.</p>':''}</div>
+ ${sources()}<button class="go" onclick="intro()">Rejouer</button>`);
+}
+function sources(){return `<details class="card"><summary>Sources et simplifications</summary><p><a href="https://www.service-public.gouv.fr/entreprendre/vosdroits/F36232" target="_blank">Cotisations du micro-entrepreneur (Service Public)</a><br><a href="https://bpifrance-creation.fr/boiteaoutils/travailleurs-independants-cotisations-a-verser-debut-dactivite-regime-normal" target="_blank">Taux 2026 et formation professionnelle (Bpifrance Création)</a><br><a href="https://entreprendre.service-public.gouv.fr/vosdroits/F21746" target="_blank">Franchise de TVA (Service Public)</a></p><p><small>Simplifications : cotisations prélevées à la fin de chaque trimestre ; pas d’ACRE, d’impôt sur le revenu, de TVA, de CFE ni de taxes consulaires ; taux d’emprunt, prix, ventes, aléas et règles de prêt inventés pour le jeu.</small></p></details>`}
+intro();
+</script></body></html>
